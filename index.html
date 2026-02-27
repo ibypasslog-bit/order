@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IBYPASS LAMPUNG - Order</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
+body{background:#020617;color:#e5e7eb;padding:20px}
+.hidden{display:none}
+h2{text-align:center;color:#38bdf8;margin-bottom:10px}
+
+.box{
+    max-width:420px;margin:20px auto;
+    background:rgba(255,255,255,.05);
+    padding:24px;border-radius:18px;
+    position:relative;
+}
+.box::before{
+    content:"";position:absolute;inset:0;
+    border-radius:18px;padding:1.5px;
+    background:linear-gradient(90deg,red,orange,yellow,lime,cyan,blue,violet,red);
+    background-size:300%;
+    animation:rgb 6s linear infinite;
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask-composite:exclude;
+    opacity:.6;pointer-events:none;
+}
+
+label{font-size:13px;color:#cbd5f5}
+select,input,button{
+    width:100%;padding:14px;margin:8px 0 14px;
+    border-radius:12px;border:1px solid rgba(255,255,255,.2);
+    background:rgba(0,0,0,.35);color:white;
+}
+button{background:#22c55e;font-weight:bold}
+button[disabled]{opacity:.4;cursor:not-allowed}
+
+.timer{text-align:center;font-size:18px;color:#facc15;margin-bottom:8px}
+
+.qr{display:flex;justify-content:center;margin:10px 0}
+.qr img{width:220px;background:white;padding:10px;border-radius:12px}
+
+.preview{
+    display:none;
+    margin-top:8px;
+    text-align:center;
+}
+.preview img{
+    max-width:100%;
+    border-radius:10px;
+    border:2px dashed #22c55e;
+}
+
+.invoice{background:white;color:#020617}
+.inv-row{display:flex;justify-content:space-between;margin:6px 0}
+.inv-total{border-top:2px dashed #020617;margin-top:10px;padding-top:10px;font-weight:bold}
+
+@keyframes rgb{
+    0%{background-position:0%}
+    100%{background-position:300%}
+}
+</style>
+</head>
+<body>
+
+<!-- FORM -->
+<div class="box" id="formBox">
+    <h2>ADD ROAMER 3B</h2>
+
+    <label>Tipe IMEI</label>
+    <select id="type">
+        <option value="">-- Pilih --</option>
+        <option value="FAST">IMEI FAST - Rp 200.000</option>
+        <option value="SLOW">IMEI SLOW - Rp 150.000</option>
+    </select>
+
+    <label>IMEI (15 Digit)</label>
+    <input id="imei" maxlength="15" inputmode="numeric">
+
+    <button onclick="submitOrder()">🚀 PROSES SEKARANG</button>
+</div>
+
+<!-- PAYMENT -->
+<div class="box hidden" id="paymentBox">
+    <h2>PEMBAYARAN QRIS</h2>
+
+    <div class="timer" id="timer">10:00</div>
+
+    <p>Tipe: <b id="pType"></b></p>
+    <p>IMEI: <b id="pImei"></b></p>
+    <p><b id="pPrice"></b></p>
+
+    <div class="qr">
+        <img src="qris.jpeg" alt="QRIS IBYPASS LAMPUNG">
+    </div>
+
+    <label>📸 Upload Bukti Transfer</label>
+    <input type="file" id="proof" accept="image/*" onchange="previewImage()">
+
+    <div class="preview" id="previewBox">
+        <p>Preview bukti transfer:</p>
+        <img id="previewImg">
+    </div>
+
+    <button onclick="markPaid()">✅ SAYA SUDAH BAYAR</button>
+    <button id="waBtn" onclick="openWA()" disabled>
+        💬 KONFIRMASI KE PENJUAL
+    </button>
+</div>
+
+<script>
+const ADMIN_WA="6283180892322";
+let order={},paid=false,timeLeft=600,timerInterval;
+
+function submitOrder(){
+    const type=typeEl.value, imei=imeiEl.value;
+    if(!type) return alert("Pilih tipe IMEI");
+    if(!/^[0-9]{15}$/.test(imei)) return alert("IMEI harus 15 digit");
+
+    const price=type==="FAST"?200000:150000;
+    order={id:Date.now(),type,imei,price};
+
+    pType.textContent=type;
+    pImei.textContent=imei;
+    pPrice.textContent="Total: Rp "+price.toLocaleString();
+
+    formBox.classList.add("hidden");
+    paymentBox.classList.remove("hidden");
+    startTimer();
+}
+
+function startTimer(){
+    updateTimer();
+    timerInterval=setInterval(()=>{
+        timeLeft--;
+        updateTimer();
+        if(timeLeft<=0){
+            clearInterval(timerInterval);
+            alert("Waktu pembayaran habis");
+            location.reload();
+        }
+    },1000);
+}
+function updateTimer(){
+    const m=Math.floor(timeLeft/60);
+    const s=timeLeft%60;
+    timer.textContent=`${m}:${s.toString().padStart(2,"0")}`;
+}
+
+function previewImage(){
+    const file=proof.files[0];
+    if(!file) return;
+    previewImg.src=URL.createObjectURL(file);
+    previewBox.style.display="block";
+}
+
+function markPaid(){
+    if(!proof.files.length)
+        return alert("Upload bukti transfer terlebih dahulu");
+
+    paid=true;
+    waBtn.disabled=false;
+    alert("Klik konfirmasi, lalu kirim foto bukti di WhatsApp");
+}
+
+function openWA(){
+    if(!paid) return;
+
+    const msg=
+`KONFIRMASI PEMBAYARAN
+Invoice: ${order.id}
+Layanan: ${order.type}
+IMEI: ${order.imei}
+Total: Rp ${order.price.toLocaleString()}
+
+🧾 Mohon KIRIM BUKTI TRANSFER (foto) di chat ini.`;
+
+    window.open(
+        `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(msg)}`,
+        "_blank"
+    );
+}
+
+const typeEl=document.getElementById("type");
+const imeiEl=document.getElementById("imei");
+</script>
+
+</body>
+</html>
